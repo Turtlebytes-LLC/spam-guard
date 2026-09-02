@@ -69,7 +69,7 @@ $result->getReasons();
 //     '[+10.0] Contains URL shortener: bit.ly',
 // ]
 $result->getSummary();
-// '[SPAM] Score: 85.0/100.0 (spam >= 70.0, suspect >= 40.0) - ...'
+// '[SPAM] Score: 85.0/100.0 (spam >= 30.0, suspect >= 15.0) - ...'
 ```
 
 ### Using the Fluent Builder
@@ -143,6 +143,28 @@ Input Data → [Rule 1] → [Rule 2] → ... → [Rule N] → SpamAnalysis
 | `MessageLengthRule` | Very short/long messages, excessive caps, bullet lists | ~25 |
 | `NameEmailMismatchRule` | Generic email that doesn't match the sender's name | 8 |
 | `LearnedPatternRule` | Database-backed patterns from past spam reports | ~50 |
+| `BulkMailMarkerRule` | Unsubscribe footers, unrendered spintax, obfuscated domains | 65 |
+| `CloakedLinkRule` | Links parked on free hosting (`*.workers.dev`, `*.netlify.app`) | 20 |
+| `SelfReferenceRule` | Your own domain mail-merged into the subject or a third-party URL | 50 |
+| `AdvanceFeeFraudRule` | "419" scams: dying benefactor, next of kin, hard-loan offers | ~135 |
+| `LinkSchemeRule` | Reciprocal links, DR/DA name-drops, directory-listing bait | 75 |
+| `ColdOutreachRule` | Canned opener + pitch + call-to-action, scored as a stack | 50 |
+| `ContentPatternRule` | Injected anchor tags, praise-plus-link, author name that is a domain | ~135 |
+| `AuthorWebsiteRule` | Shorteners and suspicious TLDs in a comment's website field | 27.5 |
+
+### Checking a blog comment
+
+Comment forms carry an author website that has no equivalent on a contact form.
+Pass it through `metadata`, which `AuthorWebsiteRule` reads:
+
+```php
+SpamGuard::check([
+    'email'    => $comment['author_email'],
+    'name'     => $comment['author_name'],
+    'message'  => $comment['content'],
+    'metadata' => ['website' => $comment['author_website']],
+]);
+```
 
 ### SpamAnalysis Object
 
@@ -151,8 +173,8 @@ The result of `check()` is a `SpamAnalysis` value object:
 | Method | Returns | Description |
 |---|---|---|
 | `getScore()` | `float` | Current score (0-100) |
-| `isSpam()` | `bool` | Score >= spam threshold (default 70) |
-| `isSuspect()` | `bool` | Score >= suspect threshold (default 40) |
+| `isSpam()` | `bool` | Score >= spam threshold (default 30) |
+| `isSuspect()` | `bool` | Score >= suspect threshold (default 15) |
 | `getReasons()` | `array` | List of scoring reasons with point values |
 | `getSummary()` | `string` | Human-readable status summary |
 | `getEmail()` | `string` | The analyzed email |
@@ -243,8 +265,8 @@ SpamPattern::whitelist()->get();
 // config/spam-guard.php
 
 return [
-    'threshold_spam'    => 70,    // Score >= this = spam
-    'threshold_suspect' => 40,    // Score >= this = suspect
+    'threshold_spam'    => 30,    // Score >= this = spam
+    'threshold_suspect' => 15,    // Score >= this = suspect
     'scale'             => 100,   // Maximum possible score
 
     'rules' => [
@@ -256,7 +278,18 @@ return [
         TurtleBytes\SpamGuard\Rules\NameAnalysisRule::class,
         TurtleBytes\SpamGuard\Rules\MessageLengthRule::class,
         TurtleBytes\SpamGuard\Rules\NameEmailMismatchRule::class,
+        TurtleBytes\SpamGuard\Rules\BulkMailMarkerRule::class,
+        TurtleBytes\SpamGuard\Rules\CloakedLinkRule::class,
+        TurtleBytes\SpamGuard\Rules\SelfReferenceRule::class,
+        TurtleBytes\SpamGuard\Rules\AdvanceFeeFraudRule::class,
+        TurtleBytes\SpamGuard\Rules\LinkSchemeRule::class,
+        TurtleBytes\SpamGuard\Rules\ColdOutreachRule::class,
+        TurtleBytes\SpamGuard\Rules\ContentPatternRule::class,
+        TurtleBytes\SpamGuard\Rules\AuthorWebsiteRule::class,
     ],
+
+    // Your domain, used by SelfReferenceRule. Falls back to app.url.
+    'site_host' => null,
 
     'learned_patterns' => [
         'enabled' => false,       // Requires migration

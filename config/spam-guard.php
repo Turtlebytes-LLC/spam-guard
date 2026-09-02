@@ -3,9 +3,20 @@
 declare(strict_types=1);
 
 return [
-    'threshold_spam'    => 70,
-    'threshold_suspect' => 40,
+    /*
+     * Calibrated against a 58-message corpus of real submissions. At 30 the
+     * default pipeline flags 82% of spam with the only known-good message
+     * scoring 7.5. Dropping to 20 reaches 96% but leaves far less headroom.
+     */
+    'threshold_spam'    => 30,
+    'threshold_suspect' => 15,
     'scale'             => 100,
+
+    /*
+     * The domain this app is reached on. Used by SelfReferenceRule to spot
+     * mail-merged submissions. Falls back to app.url when left null.
+     */
+    'site_host' => null,
 
     'rules' => [
         TurtleBytes\SpamGuard\Rules\DisposableEmailRule::class,
@@ -15,6 +26,14 @@ return [
         TurtleBytes\SpamGuard\Rules\NameAnalysisRule::class,
         TurtleBytes\SpamGuard\Rules\MessageLengthRule::class,
         TurtleBytes\SpamGuard\Rules\NameEmailMismatchRule::class,
+        TurtleBytes\SpamGuard\Rules\BulkMailMarkerRule::class,
+        TurtleBytes\SpamGuard\Rules\CloakedLinkRule::class,
+        TurtleBytes\SpamGuard\Rules\SelfReferenceRule::class,
+        TurtleBytes\SpamGuard\Rules\AdvanceFeeFraudRule::class,
+        TurtleBytes\SpamGuard\Rules\LinkSchemeRule::class,
+        TurtleBytes\SpamGuard\Rules\ColdOutreachRule::class,
+        TurtleBytes\SpamGuard\Rules\ContentPatternRule::class,
+        TurtleBytes\SpamGuard\Rules\AuthorWebsiteRule::class,
     ],
 
     'learned_patterns' => [
@@ -100,6 +119,18 @@ return [
         'cialis'             => 15.0,
         'pharmacy'           => 15.0,
         'diet pills'         => 15.0,
+        'payday loan'        => 20.0,
+        'weight loss'        => 12.5,
+        'diet pill'          => 15.0,
+        'earn money'         => 12.5,
+        'make money online'  => 15.0,
+        'cbd oil'            => 12.5,
+        'hemp'               => 10.0,
+        'sweepstakes'        => 17.5,
+        'classified'         => 10.0,
+        'one-time investment' => 15.0,
+        'unfair advantage'   => 12.5,
+        'revolutionary'      => 7.5,
     ],
 
     'suspicious_url_domains' => [
@@ -118,5 +149,32 @@ return [
         'shorte.st',
         'bc.vc',
         'j.mp',
+        'brnd.li',
+        'qmy.li',
+        'cutt.ly',
+        'rebrand.ly',
+        'shorturl.at',
+        't.ly',
+        'bit.do',
+        's.id',
+    ],
+
+    /*
+     * Free hosting used to cloak campaign landing pages. Legitimate enquiries
+     * do not link here.
+     */
+    'cloaking_host_suffixes' => [
+        '.netlify.app',
+        '.vercel.app',
+        '.workers.dev',
+        '.pages.dev',
+        '.web.app',
+        '.firebaseapp.com',
+        '.herokuapp.com',
+        '.onrender.com',
+        '.glitch.me',
+        '.repl.co',
+        '.r2.dev',
+        '.surge.sh',
     ],
 ];
